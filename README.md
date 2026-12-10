@@ -6,7 +6,9 @@ The system itself is still being planned. This repo starts with the tool finance
 
 ## tools/pv_generator.html
 
-The **Payment Voucher Generator** (version 09 from finance). Open it in a browser; nothing needs installing.
+The **Payment Voucher Generator** (version 09 from finance). Open it at **https://converter-csv.github.io/foreign-payroll/** in Chrome; nothing needs installing, and no login is needed.
+
+The page is public. Outlet changes made in Outlet Setup save only in that browser on that computer; nobody else's copy changes. To change the starting setup for everyone, use Save to File and commit the new file here.
 
 1. **Outlet Setup** (PIN-protected): each company's name, PV code, address and outlet manager. There are 14 companies; Botanic (`BOT`) was added in v09.
 2. **Generate PVs:** upload one monthly salary Excel per outlet. The tool matches each file to its company by a keyword in the file name, then builds one voucher per staff member:
