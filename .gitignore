@@ -1,0 +1,6 @@
+# Staff personal data never goes into git
+*.xlsx
+*.xls
+*.csv
+.env
+out/

@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Payment Voucher Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f2f5; color: #1a1a2e; min-height: 100vh; }
+
+/* Header */
+.app-header { background: #1a1a2e; color: #fff; padding: 16px 28px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.app-header h1 { font-size: 1.1rem; font-weight: 600; }
+.app-header .tagline { font-size: .78rem; color: #8892b0; margin-left: auto; }
+.tab-switcher { display: flex; gap: 4px; margin-left: 16px; }
+.tab-btn { padding: 7px 16px; border-radius: 6px; font-size: .82rem; font-weight: 600; cursor: pointer; border: 1.5px solid transparent; background: rgba(255,255,255,.1); color: #c7d2fe; transition: all .15s; }
+.tab-btn.active { background: #6366f1; color: #fff; border-color: #6366f1; }
+.tab-btn:hover:not(.active) { background: rgba(255,255,255,.18); color: #fff; }
+
+/* Layout */
+.app-body { max-width: 1100px; margin: 28px auto; padding: 0 22px; display: grid; grid-template-columns: 320px 1fr; gap: 22px; align-items: start; }
+.setup-body { max-width: 860px; margin: 28px auto; padding: 0 22px; }
+
+/* Panel */
+.panel { background: #fff; border-radius: 10px; border: 1px solid #e2e8f0; overflow: hidden; margin-bottom: 14px; }
+.panel-title { background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 12px 18px; font-size: .75rem; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: #64748b; display: flex; align-items: center; justify-content: space-between; }
+.panel-body { padding: 18px; }
+
+/* Form */
+label { display: block; font-size: .8rem; font-weight: 600; color: #374151; margin-bottom: 4px; }
+label .hint { font-weight: 400; color: #94a3b8; }
+input[type=text], input[type=date] { width: 100%; padding: 8px 11px; border: 1px solid #d1d5db; border-radius: 6px; font-size: .86rem; color: #1a1a2e; outline: none; transition: border-color .15s; }
+input:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,.1); }
+.field { margin-bottom: 12px; }
+.field:last-child { margin-bottom: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid2 .full { grid-column: 1 / -1; }
+
+/* Dropzone */
+.dropzone { border: 2px dashed #c7d2fe; border-radius: 8px; padding: 24px 16px; text-align: center; cursor: pointer; transition: all .2s; background: #f5f3ff; }
+.dropzone:hover, .dropzone.drag-over { border-color: #6366f1; background: #eef2ff; }
+.dropzone p { font-size: .84rem; color: #6366f1; font-weight: 600; margin-top: 6px; }
+.dropzone small { font-size: .73rem; color: #94a3b8; }
+#fileInput { display: none; }
+
+/* File list */
+.file-list { list-style: none; margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+.file-item { display: flex; align-items: center; gap: 7px; padding: 7px 11px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; font-size: .79rem; }
+.file-item .fn { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-item .fc { color: #6366f1; font-weight: 600; font-size: .73rem; }
+.file-item button { background: none; border: none; cursor: pointer; color: #94a3b8; font-size: .95rem; line-height: 1; padding: 0 2px; }
+.file-item button:hover { color: #ef4444; }
+
+/* Match badges */
+.match-ok { font-size: .77rem; color: #059669; background: #f0fdf4; border: 1px solid #6ee7b7; border-radius: 5px; padding: 6px 10px; margin-top: 5px; }
+.match-warn { font-size: .77rem; color: #d97706; background: #fffbeb; border: 1px solid #fde68a; border-radius: 5px; padding: 6px 10px; margin-top: 5px; }
+.match-warn a { color: #d97706; }
+
+/* Buttons */
+.btn { width: 100%; padding: 10px; border: none; border-radius: 7px; font-size: .86rem; font-weight: 700; cursor: pointer; transition: all .15s; }
+.btn-primary { background: #6366f1; color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #4f46e5; }
+.btn-primary:disabled { background: #a5b4fc; cursor: not-allowed; }
+.btn-outline { background: #fff; color: #6366f1; border: 1.5px solid #6366f1; margin-top: 8px; }
+.btn-outline:hover { background: #f5f3ff; }
+.btn-danger { background: #fff; color: #ef4444; border: 1.5px solid #fca5a5; margin-top: 8px; }
+.btn-danger:hover { background: #fef2f2; }
+
+/* Preview */
+.preview-empty { padding: 52px 20px; text-align: center; color: #94a3b8; }
+.preview-empty p { font-size: .87rem; margin-top: 8px; }
+.outlet-tabs { display: flex; gap: 2px; padding: 10px 14px 0; background: #f8fafc; border-bottom: 1px solid #e2e8f0; overflow-x: auto; }
+.outlet-tab { padding: 7px 14px; border-radius: 6px 6px 0 0; font-size: .79rem; font-weight: 600; cursor: pointer; border: 1px solid transparent; border-bottom: none; color: #64748b; white-space: nowrap; background: transparent; }
+.outlet-tab.active { background: #fff; color: #6366f1; border-color: #e2e8f0; }
+.outlet-tab:hover:not(.active) { background: #f1f5f9; }
+.pv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; padding: 14px; }
+.pv-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; cursor: pointer; transition: all .15s; }
+.pv-card:hover { border-color: #6366f1; box-shadow: 0 2px 8px rgba(99,102,241,.12); }
+.pv-card-name { font-size: .83rem; font-weight: 700; margin-bottom: 3px; }
+.pv-card-id { font-size: .71rem; color: #94a3b8; margin-bottom: 6px; }
+.pv-card-total { font-size: .97rem; font-weight: 800; color: #6366f1; }
+.pv-card-days { font-size: .71rem; color: #64748b; margin-top: 2px; }
+.print-bar { padding: 12px 14px; border-top: 1px solid #e2e8f0; background: #f8fafc; display: flex; gap: 8px; align-items: center; }
+.print-bar span { font-size: .79rem; color: #64748b; flex: 1; }
+
+/* Modal */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 100; justify-content: center; align-items: flex-start; padding: 36px 18px; overflow-y: auto; }
+.modal-overlay.open { display: flex; }
+.modal { background: #fff; border-radius: 12px; max-width: 680px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+.modal-header { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid #e2e8f0; gap: 8px; }
+.modal-header h3 { font-size: .9rem; font-weight: 700; flex: 1; text-align: center; }
+.modal-nav { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 11px; cursor: pointer; font-size: 1rem; color: #374151; }
+.modal-nav:hover:not(:disabled) { background: #e2e8f0; }
+.modal-nav:disabled { opacity: .3; cursor: not-allowed; }
+.modal-print { background: #6366f1; color: #fff; border: none; border-radius: 6px; padding: 6px 13px; font-size: .79rem; font-weight: 600; cursor: pointer; }
+.modal-print:hover { background: #4f46e5; }
+.modal-close { background: none; border: none; cursor: pointer; font-size: 1.15rem; color: #94a3b8; padding: 3px 6px; }
+.modal-close:hover { color: #374151; }
+
+/* Outlet Setup */
+.outlet-card { border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+.outlet-card-hdr { background: #f8fafc; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; }
+.outlet-card-hdr:hover { background: #f1f5f9; }
+.outlet-card-title { font-size: .84rem; font-weight: 700; color: #374151; }
+.outlet-card-sub { font-size: .73rem; color: #94a3b8; margin-top: 2px; }
+.outlet-card-body { padding: 14px; display: none; }
+.outlet-card-body.open { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.outlet-card-body .full { grid-column: 1 / -1; }
+.btn-del { background: none; border: none; cursor: pointer; color: #fca5a5; font-size: .78rem; padding: 4px 8px; border-radius: 4px; }
+.btn-del:hover { background: #fef2f2; color: #ef4444; }
+.add-outlet-btn { background: #6366f1; color: #fff; border: none; border-radius: 6px; padding: 6px 14px; font-size: .79rem; font-weight: 600; cursor: pointer; }
+.add-outlet-btn:hover { background: #4f46e5; }
+.saved-badge { display: none; font-size: .77rem; color: #059669; background: #f0fdf4; border: 1px solid #6ee7b7; border-radius: 5px; padding: 5px 10px; }
+
+/* ── Payment Voucher Doc ── */
+@media print {
+  @page {
+    size: A5 portrait;
+    margin: 10mm 14mm; /* extra side margin so nothing touches the printable edge */
+  }
+  body > * { display: none !important; }
+  #printArea {
+    display: block !important;
+    width: 120mm; /* A5 width (148mm) minus margins (14mm x2), with safety buffer */
+  }
+  #printArea .pv-doc {
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    padding: 0;
+    width: 120mm;
+    max-width: 120mm;
+    margin: 0;
+    box-sizing: border-box;
+    font-size: 7.5pt;
+    overflow: visible;
+  }
+  #printArea .pv-doc:last-child {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  .pv-co-name { font-size: 11pt !important; margin-bottom: 2px !important; }
+  .pv-co-addr { font-size: 6.8pt !important; margin-bottom: 7px !important; }
+  .pv-title-row { margin-bottom: 6px !important; }
+  .pv-title-label { font-size: 7.5pt !important; }
+  .pv-meta { font-size: 7.2pt !important; margin-bottom: 6px !important; }
+  .pv-table { font-size: 7.2pt !important; margin-bottom: 7px !important; width: 100% !important; table-layout: fixed; }
+  .pv-table th { padding: 0 3px !important; height: 19px !important; }
+  .pv-table td { padding: 0 3px !important; height: 22px !important; }
+  .pv-table td.val { font-size: 7.6pt !important; }
+  .pv-grand {
+    font-size: 7.6pt !important; margin-bottom: 46px !important; gap: 8px !important;
+    white-space: nowrap;
+  }
+  .pv-grand .amt { font-size: 8.6pt !important; white-space: nowrap; }
+  .pv-sigs { margin-top: 26px !important; }
+  .pv-sig .sig-label { margin-bottom: 16px !important; font-size: 7.2pt !important; }
+  .pv-sig .sig-line { font-size: 7.2pt !important; }
+  .pv-sig .sig-role { font-size: 6.8pt !important; }
+}
+.pv-doc {
+  font-family: 'Calibri', 'Carlito', sans-serif;
+  font-size: 11pt; color: #000; padding: 28px 36px;
+  background: #fff; max-width: 640px; margin: 0 auto;
+}
+.pv-co-name { font-size: 16pt; font-weight: bold; text-align: center; margin-bottom: 4px; }
+.pv-co-addr { font-size: 9pt; text-align: center; color: #333; line-height: 1.5; margin-bottom: 16px; }
+.pv-title-row { text-align: right; margin-bottom: 14px; }
+.pv-title-label { font-size: 10pt; font-weight: bold; text-decoration: underline; letter-spacing: .5px; }
+.pv-meta { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 10pt; }
+.pv-meta-left div, .pv-meta-right div { margin-bottom: 3px; }
+.pv-meta-left span, .pv-meta-right span { font-weight: bold; }
+.pv-meta-right { text-align: right; }
+.pv-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 10pt; }
+.pv-table th, .pv-table td { border: 1px solid #000; padding: 0 9px; height: 34px; vertical-align: middle; }
+.pv-table thead th { font-weight: bold; text-align: center; height: 28px; }
+.pv-table td.item { text-align: center; }
+.pv-table td.val { text-align: center; font-size: 12pt; font-style: italic; font-weight: normal; }
+.pv-table td.slash { background: repeating-linear-gradient(135deg, transparent, transparent 4px, #ccc 4px, #ccc 5px); }
+.pv-table tr.empty td { }
+.pv-grand { display: flex; justify-content: flex-end; align-items: center; gap: 18px; margin-bottom: 64px; font-size: 11pt; }
+.pv-grand .lbl { font-weight: bold; letter-spacing: .5px; }
+.pv-grand .amt { font-size: 14pt; font-style: italic; font-weight: bold; }
+.pv-sigs { display: flex; justify-content: space-between; margin-top: 18px; }
+.pv-sig { width: 45%; }
+.pv-sig .sig-label { font-size: 9.5pt; margin-bottom: 38px; }
+.pv-sig .sig-line { border-top: 1px solid #000; padding-top: 4px; font-size: 9.5pt; font-weight: bold; }
+.pv-sig .sig-role { font-size: 8.5pt; color: #333; }
+</style>
+<script>window.__OUTLETS__ = [{"id":"n76rsqx","outletName":"Golden Coffee Sdn Bhd","keyword":"Golden Coffee ","pvCode":"SW","addr1":"Sungei Wang Plaza, E05 & 06, Level 4","addr2":"Jalan Bukit Bintang, Bukit Bintang, 55100 Kuala Lumpur","manager":"LEE JIA SIANG ","managerTitle":"OUTLET MANAGER"},{"id":"ng0r6b9","outletName":"Magicoffee Sdn Bhd","keyword":"Magicoffee","pvCode":"SRI","addr1":"No. 20, Jalan Radin Anum 1, Bandar Baru Sri Petaling","addr2":"57000 Kuala Lumpur, Wilayah Persekutuan","manager":"TAN LEH HAH","managerTitle":"OUTLET MANAGER"},{"id":"y7bv4yq","outletName":"Cosmos Coffee Sdn Bhd","keyword":"Cosmos Coffee","pvCode":"PI","addr1":"No. 17, 19 & 21, Jalan Pandan Indah 1/23E","addr2":"Pandan Indah, 55100 Kuala Lumpur","manager":"KONG SWEE HOH","managerTitle":"OUTLET MANAGER"},{"id":"234fgue","outletName":"Thong Kee Gourmet Sdn Bhd","keyword":"Thong Kee Gourmet","pvCode":"SEA","addr1":"33, Jalan 21/1, Sea Park","addr2":"46300 Petaling Jaya, Selangor","manager":"LEE TECK CHOON","managerTitle":"OUTLET MANAGER"},{"id":"uw1pjg3","outletName":"Coffee Motion Sdn Bhd","keyword":"Coffee Motion","pvCode":"TSL","addr1":"TSLAW Tower, L2.05, Level 2, No.39, Jalan Kamuning","addr2":"Pinggiran TRX, 55100 Kuala Lumpur","manager":"LEE JIA SIANG","managerTitle":"OUTLET MANAGER"},{"id":"d6z6l4q","outletName":"Threesoul Coffee Sdn Bhd","keyword":"Threesoul Coffee","pvCode":"BR","addr1":"28, Jalan Astaka 4/KU2, Bandar Bukit Raja","addr2":"41050 Klang Selangor","manager":"CHUNG MUN SENG","managerTitle":"OUTLET MANAGER"},{"id":"cs3aj5m","outletName":"Primo Coffee Sdn Bhd","keyword":"Primo Coffee","pvCode":"GLEN","addr1":"No. 13, Jalan Juruaudit U1/37, Hicom Glenmarie Industrial Park","addr2":"40150 Shah Alam Selangor","manager":"CHENG CHUEN YIP","managerTitle":"OUTLET MANAGER"},{"id":"h16w8qg","outletName":"Thong Kee Malaysia Kopitiam (Setapak) Sdn Bhd","keyword":"Thong Kee Malaysia Kopitiam (Setapak)","pvCode":"SET","addr1":"Unit 2080-L2, Setapak Village, 1617 Jalan Genting Kelang","addr2":"53300 Setapak Kuala Lumpur","manager":"LEE JUN POU","managerTitle":"OUTLET MANAGER"},{"id":"4v9mmt1","outletName":"Nebula Coffee Sdn Bhd","keyword":"Nebula Coffee","pvCode":"NEB","addr1":"31, Jalan Cerdas 1, Taman Connaught","addr2":"Jalan Cheras, 56000 Kuala Lumpur","manager":"CHANG TIAN LOK","managerTitle":"OUTLET MANAGER"},{"id":"bthdnbd","outletName":"Kopi Mau Sdn Bhd","keyword":"Kopi Mau","pvCode":"PUC","addr1":"No.183, Jalan Metro 1/1, Bandar Metro Puchong","addr2":"47160 Puchong Selangor","manager":"WONG SAW HONG","managerTitle":"OUTLET MANAGER"},{"id":"di7bxfs","outletName":"Kawan Cawan Sdn Bhd","keyword":"Kawan Cawan","pvCode":"KEP","addr1":"No. 1-G & 1-1, Jalan Ambong Kiri 2, Kepong Baru","addr2":"52100 Kepong, Kuala Lumpur","manager":"LEE SHENG YU","managerTitle":"OUTLET MANAGER"},{"id":"ignmzq8","outletName":"Axe Coffee Sdn Bhd","keyword":"Axe Coffee","pvCode":"AXE","addr1":"No. 43, Jalan PJU1A/42, Ara Permata, Ara Damansara","addr2":"47301 Petaling Jaya Selangor","manager":"CHAN JIA YIEK","managerTitle":"OUTLET MANAGER"},{"id":"1a408g7","outletName":"Keespresso Sdn Bhd","keyword":"Keespresso","pvCode":"KEE","addr1":"No. 17, Jalan 20/7, Paramount Garden","addr2":"46300 Petaling Jaya Selangor","manager":"SAM JIE YI","managerTitle":"OUTLET MANAGER"},{"id":"2w1k6am","outletName":"Thong Kee Malaysia Kopitiam (Botanic) Sdn Bhd","keyword":"Botanic","pvCode":"BOT","addr1":"No.1, Jalan Kasuarina 5/KS7","addr2":"Bandar Botanic, 41200 Klang Selangor","manager":"THO SHU YING","managerTitle":"STORE MANAGER"}];window.__SETUP_PIN__ = "25068";</script>
+</head>
+<body>
+
+<div class="app-header">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M9 21V9"></path>
+  </svg>
+  <h1>Payment Voucher Generator</h1>
+  <div class="tab-switcher">
+    <button class="tab-btn active" id="tabBtnGenerate" onclick="switchTab('generate')">📄 Generate PVs</button>
+    <button class="tab-btn" id="tabBtnSetup" onclick="switchTab('setup')">⚙ Outlet Setup</button>
+  </div>
+  <span class="tagline">Foreign Worker Salary</span>
+</div>
+
+<!-- Generate Tab -->
+<div id="tabGenerate" class="app-body" style="">
+  <div>
+    <div class="panel">
+      <div class="panel-title">Settings</div>
+      <div class="panel-body">
+        <div class="field"><label>Payment Date</label><input type="date" id="paymentDate"></div>
+        <div class="field"><label>PV Sequence Start</label><input type="text" id="pvSeqStart" value="0001" placeholder="0001"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Upload Excel Files</div>
+      <div class="panel-body">
+        <div class="dropzone" id="dropzone">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="1.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <p>Click or drag Excel files here</p>
+          <small>Multiple .xlsx files — one per outlet</small>
+        </div>
+        <input type="file" id="fileInput" accept=".xlsx,.xls" multiple="">
+        <ul class="file-list" id="fileList"></ul>
+        <div id="matchWarnings"></div>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="generateBtn" onclick="generateAll()" disabled="">Generate Payment Vouchers</button>
+    <button class="btn btn-outline" id="printAllBtn" style="display: none;" onclick="printAll()">🖨 Print All Vouchers</button>
+    <button class="btn btn-danger" id="clearBtn" style="display: none;" onclick="clearAll()">Clear All</button>
+  </div>
+  <div class="panel" id="previewPanel" style="margin-bottom:0">
+    <div class="panel-title">Preview</div>
+    <div class="preview-empty" id="previewEmpty" style="display: block;">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline>
+      </svg>
+      <p>Upload files and generate to preview vouchers</p>
+      <p style="font-size:.76rem;margin-top:6px;color:#b0b8c8">Configure outlets in ⚙ Outlet Setup first</p>
+    </div>
+    <div id="previewContent" style="display: none;"></div>
+  </div>
+</div>
+
+<!-- Setup Tab -->
+<div id="tabSetup" class="setup-body" style="display: none;">
+  <div class="panel">
+    <div class="panel-title">
+      Outlet Configuration
+      <div style="display:flex;gap:8px"><button class="add-outlet-btn" onclick="addOutlet()">+ Add Outlet</button><button class="add-outlet-btn" style="background:#475569" onclick="changePin()">🔒 Change PIN</button><button class="add-outlet-btn" style="background:#0f766e" onclick="saveToFile()">💾 Save to File</button></div>
+    </div>
+    <div class="panel-body">
+      <div id="outletList"><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('n76rsqx')"><div><div class="outlet-card-title" id="oct-n76rsqx">Golden Coffee Sdn Bhd</div><div class="outlet-card-sub" id="ocs-n76rsqx">Keyword: Golden Coffee   |  PV Code: SW</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('n76rsqx')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-n76rsqx"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Golden Coffee Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('n76rsqx','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="SW" placeholder="e.g. FLAP" oninput="setField('n76rsqx','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Golden Coffee " placeholder="e.g. Neb, SW" oninput="setField('n76rsqx','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="Sungei Wang Plaza, E05 &amp; 06, Level 4" placeholder="Unit, Building, Street" oninput="setField('n76rsqx','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="Jalan Bukit Bintang, Bukit Bintang, 55100 Kuala Lumpur" placeholder="City, Postcode, State" oninput="setField('n76rsqx','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="LEE JIA SIANG " placeholder="e.g. WONG SAW HONG" oninput="setField('n76rsqx','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('n76rsqx','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('ng0r6b9')"><div><div class="outlet-card-title" id="oct-ng0r6b9">Magicoffee Sdn Bhd</div><div class="outlet-card-sub" id="ocs-ng0r6b9">Keyword: Magicoffee  |  PV Code: SRI</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('ng0r6b9')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-ng0r6b9"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Magicoffee Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('ng0r6b9','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="SRI" placeholder="e.g. FLAP" oninput="setField('ng0r6b9','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Magicoffee" placeholder="e.g. Neb, SW" oninput="setField('ng0r6b9','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="No. 20, Jalan Radin Anum 1, Bandar Baru Sri Petaling" placeholder="Unit, Building, Street" oninput="setField('ng0r6b9','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="57000 Kuala Lumpur, Wilayah Persekutuan" placeholder="City, Postcode, State" oninput="setField('ng0r6b9','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="TAN LEH HAH" placeholder="e.g. WONG SAW HONG" oninput="setField('ng0r6b9','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('ng0r6b9','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('y7bv4yq')"><div><div class="outlet-card-title" id="oct-y7bv4yq">Cosmos Coffee Sdn Bhd</div><div class="outlet-card-sub" id="ocs-y7bv4yq">Keyword: Cosmos Coffee  |  PV Code: PI</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('y7bv4yq')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-y7bv4yq"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Cosmos Coffee Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('y7bv4yq','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="PI" placeholder="e.g. FLAP" oninput="setField('y7bv4yq','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Cosmos Coffee" placeholder="e.g. Neb, SW" oninput="setField('y7bv4yq','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="No. 17, 19 &amp; 21, Jalan Pandan Indah 1/23E" placeholder="Unit, Building, Street" oninput="setField('y7bv4yq','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="Pandan Indah, 55100 Kuala Lumpur" placeholder="City, Postcode, State" oninput="setField('y7bv4yq','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="KONG SWEE HOH" placeholder="e.g. WONG SAW HONG" oninput="setField('y7bv4yq','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('y7bv4yq','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('234fgue')"><div><div class="outlet-card-title" id="oct-234fgue">Thong Kee Gourmet Sdn Bhd</div><div class="outlet-card-sub" id="ocs-234fgue">Keyword: Thong Kee Gourmet  |  PV Code: SEA</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('234fgue')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-234fgue"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Thong Kee Gourmet Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('234fgue','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="SEA" placeholder="e.g. FLAP" oninput="setField('234fgue','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Thong Kee Gourmet" placeholder="e.g. Neb, SW" oninput="setField('234fgue','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="33, Jalan 21/1, Sea Park" placeholder="Unit, Building, Street" oninput="setField('234fgue','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="46300 Petaling Jaya, Selangor" placeholder="City, Postcode, State" oninput="setField('234fgue','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="LEE TECK CHOON" placeholder="e.g. WONG SAW HONG" oninput="setField('234fgue','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('234fgue','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('uw1pjg3')"><div><div class="outlet-card-title" id="oct-uw1pjg3">Coffee Motion Sdn Bhd</div><div class="outlet-card-sub" id="ocs-uw1pjg3">Keyword: Coffee Motion  |  PV Code: TSL</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('uw1pjg3')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-uw1pjg3"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Coffee Motion Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('uw1pjg3','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="TSL" placeholder="e.g. FLAP" oninput="setField('uw1pjg3','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Coffee Motion" placeholder="e.g. Neb, SW" oninput="setField('uw1pjg3','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="TSLAW Tower, L2.05, Level 2, No.39, Jalan Kamuning" placeholder="Unit, Building, Street" oninput="setField('uw1pjg3','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="Pinggiran TRX, 55100 Kuala Lumpur" placeholder="City, Postcode, State" oninput="setField('uw1pjg3','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="LEE JIA SIANG" placeholder="e.g. WONG SAW HONG" oninput="setField('uw1pjg3','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('uw1pjg3','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('d6z6l4q')"><div><div class="outlet-card-title" id="oct-d6z6l4q">Threesoul Coffee Sdn Bhd</div><div class="outlet-card-sub" id="ocs-d6z6l4q">Keyword: Threesoul Coffee  |  PV Code: BR</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('d6z6l4q')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-d6z6l4q"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Threesoul Coffee Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('d6z6l4q','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="BR" placeholder="e.g. FLAP" oninput="setField('d6z6l4q','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Threesoul Coffee" placeholder="e.g. Neb, SW" oninput="setField('d6z6l4q','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="28, Jalan Astaka 4/KU2, Bandar Bukit Raja" placeholder="Unit, Building, Street" oninput="setField('d6z6l4q','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="41050 Klang Selangor" placeholder="City, Postcode, State" oninput="setField('d6z6l4q','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="CHUNG MUN SENG" placeholder="e.g. WONG SAW HONG" oninput="setField('d6z6l4q','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('d6z6l4q','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('cs3aj5m')"><div><div class="outlet-card-title" id="oct-cs3aj5m">Primo Coffee Sdn Bhd</div><div class="outlet-card-sub" id="ocs-cs3aj5m">Keyword: Primo Coffee  |  PV Code: GLEN</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('cs3aj5m')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-cs3aj5m"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Primo Coffee Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('cs3aj5m','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="GLEN" placeholder="e.g. FLAP" oninput="setField('cs3aj5m','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Primo Coffee" placeholder="e.g. Neb, SW" oninput="setField('cs3aj5m','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="No. 13, Jalan Juruaudit U1/37, Hicom Glenmarie Industrial Park" placeholder="Unit, Building, Street" oninput="setField('cs3aj5m','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="40150 Shah Alam Selangor" placeholder="City, Postcode, State" oninput="setField('cs3aj5m','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="CHENG CHUEN YIP" placeholder="e.g. WONG SAW HONG" oninput="setField('cs3aj5m','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('cs3aj5m','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('h16w8qg')"><div><div class="outlet-card-title" id="oct-h16w8qg">Thong Kee Malaysia Kopitiam (Setapak) Sdn Bhd</div><div class="outlet-card-sub" id="ocs-h16w8qg">Keyword: Thong Kee Malaysia Kopitiam (Setapak)  |  PV Code: SET</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('h16w8qg')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-h16w8qg"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Thong Kee Malaysia Kopitiam (Setapak) Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('h16w8qg','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="SET" placeholder="e.g. FLAP" oninput="setField('h16w8qg','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Thong Kee Malaysia Kopitiam (Setapak)" placeholder="e.g. Neb, SW" oninput="setField('h16w8qg','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="Unit 2080-L2, Setapak Village, 1617 Jalan Genting Kelang" placeholder="Unit, Building, Street" oninput="setField('h16w8qg','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="53300 Setapak Kuala Lumpur" placeholder="City, Postcode, State" oninput="setField('h16w8qg','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="LEE JUN POU" placeholder="e.g. WONG SAW HONG" oninput="setField('h16w8qg','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('h16w8qg','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('4v9mmt1')"><div><div class="outlet-card-title" id="oct-4v9mmt1">Nebula Coffee Sdn Bhd</div><div class="outlet-card-sub" id="ocs-4v9mmt1">Keyword: Nebula Coffee  |  PV Code: NEB</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('4v9mmt1')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-4v9mmt1"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Nebula Coffee Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('4v9mmt1','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="NEB" placeholder="e.g. FLAP" oninput="setField('4v9mmt1','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Nebula Coffee" placeholder="e.g. Neb, SW" oninput="setField('4v9mmt1','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="31, Jalan Cerdas 1, Taman Connaught" placeholder="Unit, Building, Street" oninput="setField('4v9mmt1','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="Jalan Cheras, 56000 Kuala Lumpur" placeholder="City, Postcode, State" oninput="setField('4v9mmt1','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="CHANG TIAN LOK" placeholder="e.g. WONG SAW HONG" oninput="setField('4v9mmt1','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('4v9mmt1','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('bthdnbd')"><div><div class="outlet-card-title" id="oct-bthdnbd">Kopi Mau Sdn Bhd</div><div class="outlet-card-sub" id="ocs-bthdnbd">Keyword: Kopi Mau  |  PV Code: PUC</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('bthdnbd')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-bthdnbd"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Kopi Mau Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('bthdnbd','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="PUC" placeholder="e.g. FLAP" oninput="setField('bthdnbd','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Kopi Mau" placeholder="e.g. Neb, SW" oninput="setField('bthdnbd','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="No.183, Jalan Metro 1/1, Bandar Metro Puchong" placeholder="Unit, Building, Street" oninput="setField('bthdnbd','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="47160 Puchong Selangor" placeholder="City, Postcode, State" oninput="setField('bthdnbd','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="WONG SAW HONG" placeholder="e.g. WONG SAW HONG" oninput="setField('bthdnbd','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('bthdnbd','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('di7bxfs')"><div><div class="outlet-card-title" id="oct-di7bxfs">Kawan Cawan Sdn Bhd</div><div class="outlet-card-sub" id="ocs-di7bxfs">Keyword: Kawan Cawan  |  PV Code: KEP</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('di7bxfs')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-di7bxfs"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Kawan Cawan Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('di7bxfs','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="KEP" placeholder="e.g. FLAP" oninput="setField('di7bxfs','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Kawan Cawan" placeholder="e.g. Neb, SW" oninput="setField('di7bxfs','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="No. 1-G &amp; 1-1, Jalan Ambong Kiri 2, Kepong Baru" placeholder="Unit, Building, Street" oninput="setField('di7bxfs','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="52100 Kepong, Kuala Lumpur" placeholder="City, Postcode, State" oninput="setField('di7bxfs','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="LEE SHENG YU" placeholder="e.g. WONG SAW HONG" oninput="setField('di7bxfs','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('di7bxfs','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('ignmzq8')"><div><div class="outlet-card-title" id="oct-ignmzq8">Axe Coffee Sdn Bhd</div><div class="outlet-card-sub" id="ocs-ignmzq8">Keyword: Axe Coffee  |  PV Code: AXE</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('ignmzq8')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-ignmzq8"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Axe Coffee Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('ignmzq8','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="AXE" placeholder="e.g. FLAP" oninput="setField('ignmzq8','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Axe Coffee" placeholder="e.g. Neb, SW" oninput="setField('ignmzq8','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="No. 43, Jalan PJU1A/42, Ara Permata, Ara Damansara" placeholder="Unit, Building, Street" oninput="setField('ignmzq8','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="47301 Petaling Jaya Selangor" placeholder="City, Postcode, State" oninput="setField('ignmzq8','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="CHAN JIA YIEK" placeholder="e.g. WONG SAW HONG" oninput="setField('ignmzq8','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('ignmzq8','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('1a408g7')"><div><div class="outlet-card-title" id="oct-1a408g7">Keespresso Sdn Bhd</div><div class="outlet-card-sub" id="ocs-1a408g7">Keyword: Keespresso  |  PV Code: KEE</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('1a408g7')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-1a408g7"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="Keespresso Sdn Bhd" placeholder="e.g. Flavour Corner" oninput="setField('1a408g7','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="KEE" placeholder="e.g. FLAP" oninput="setField('1a408g7','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="Keespresso" placeholder="e.g. Neb, SW" oninput="setField('1a408g7','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="No. 17, Jalan 20/7, Paramount Garden" placeholder="Unit, Building, Street" oninput="setField('1a408g7','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="46300 Petaling Jaya Selangor" placeholder="City, Postcode, State" oninput="setField('1a408g7','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="SAM JIE YI" placeholder="e.g. WONG SAW HONG" oninput="setField('1a408g7','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="OUTLET MANAGER" placeholder="STORE MANAGER" oninput="setField('1a408g7','managerTitle',this.value)"></div></div></div><div class="outlet-card"><div class="outlet-card-hdr" onclick="openCard('2w1k6am')"><div><div class="outlet-card-title" id="oct-2w1k6am">Thong Kee Malaysia Kopitiam (Botanic) Sdn Bhd</div><div class="outlet-card-sub" id="ocs-2w1k6am">Keyword: Botanic  |  PV Code: BOT</div></div><button class="btn-del" onclick="event.stopPropagation();removeOutlet('2w1k6am')">🗑 Remove</button></div><div class="outlet-card-body" id="ocb-2w1k6am"><div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="" placeholder="e.g. Flavour Corner" oninput="setField('2w1k6am','outletName',this.value)"></div><div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="" placeholder="e.g. FLAP" oninput="setField('2w1k6am','pvCode',this.value)"></div><div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="" placeholder="e.g. Neb, SW" oninput="setField('2w1k6am','keyword',this.value);renderMatchWarnings()"></div><div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="" placeholder="Unit, Building, Street" oninput="setField('2w1k6am','addr1',this.value)"></div><div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="" placeholder="City, Postcode, State" oninput="setField('2w1k6am','addr2',this.value)"></div><div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="" placeholder="e.g. WONG SAW HONG" oninput="setField('2w1k6am','manager',this.value)"></div><div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="STORE MANAGER" placeholder="STORE MANAGER" oninput="setField('2w1k6am','managerTitle',this.value)"></div></div></div></div>
+      <div class="saved-badge" id="savedBadge" style="display: none;">✓ Saved</div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" style="display: none;">
+  <div class="modal">
+    <div class="modal-header">
+      <button class="modal-nav" id="modalPrev" onclick="modalNav(-1)" disabled="">←</button>
+      <h3 id="modalTitle"></h3>
+      <button class="modal-nav" id="modalNext" onclick="modalNav(1)">→</button>
+      <button class="modal-print" onclick="printSingle()">🖨 Print</button>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<!-- Print target -->
+<div id="printArea" style="display:none"></div>
+
+<script>
+// ── State ──
+var uploadedFiles = [];
+var generatedPVs  = {};
+var savedOutlets  = (window.__OUTLETS__ || []);
+var setupPin      = (window.__SETUP_PIN__ || '');
+var setupUnlocked = false;
+var activeOutlet  = null;
+var modalOutlet   = null;
+var modalIdx      = 0;
+var modalPV       = null;
+
+// ── Tab switch ──
+function switchTab(tab) {
+  if (tab === 'setup' && !setupUnlocked) {
+    requestPin();
+    return;
+  }
+  document.getElementById('tabGenerate').style.display = tab === 'generate' ? '' : 'none';
+  document.getElementById('tabSetup').style.display    = tab === 'setup'    ? '' : 'none';
+  document.getElementById('tabBtnGenerate').classList.toggle('active', tab === 'generate');
+  document.getElementById('tabBtnSetup').classList.toggle('active',    tab === 'setup');
+}
+
+// ── PIN Gate ──
+function requestPin() {
+  if (!setupPin) {
+    // No PIN set yet — let the user in and prompt them to create one
+    setupUnlocked = true;
+    openSetupTab();
+    setTimeout(function() {
+      alert('No PIN is set yet. You can set one now under Outlet Setup \u2192 Change PIN, so only you can access this tab next time.');
+    }, 100);
+    return;
+  }
+  var entered = prompt('Enter PIN to access Outlet Setup:');
+  if (entered === null) return; // cancelled
+  if (entered === setupPin) {
+    setupUnlocked = true;
+    openSetupTab();
+  } else {
+    alert('Incorrect PIN.');
+  }
+}
+
+function openSetupTab() {
+  document.getElementById('tabGenerate').style.display = 'none';
+  document.getElementById('tabSetup').style.display    = '';
+  document.getElementById('tabBtnGenerate').classList.remove('active');
+  document.getElementById('tabBtnSetup').classList.add('active');
+}
+
+function changePin() {
+  var current = setupPin;
+  if (current) {
+    var verify = prompt('Enter current PIN to change it:');
+    if (verify !== current) { if (verify !== null) alert('Incorrect current PIN.'); return; }
+  }
+  var next = prompt(current ? 'Enter new PIN:' : 'Set a new PIN for Outlet Setup access:');
+  if (next === null) return;
+  next = next.trim();
+  if (!next) { alert('PIN cannot be empty.'); return; }
+  setupPin = next;
+  saveOutlets();
+  alert('PIN updated. Remember to click "Save to File" so this PIN is included when you share the updated file.');
+}
+
+function removePin() {
+  if (!setupPin) { alert('No PIN is currently set.'); return; }
+  var verify = prompt('Enter current PIN to remove protection:');
+  if (verify !== setupPin) { if (verify !== null) alert('Incorrect PIN.'); return; }
+  setupPin = '';
+  saveOutlets();
+  alert('PIN removed. Outlet Setup is now open to anyone.');
+}
+
+// ── Outlet Setup (localStorage) ──
+function genId() { return Math.random().toString(36).slice(2, 9); }
+
+function saveOutlets() {
+  try {
+    localStorage.setItem('pvgen_v3', JSON.stringify(savedOutlets));
+    localStorage.setItem('pvgen_pin', setupPin || '');
+  } catch(e) {}
+  var b = document.getElementById('savedBadge');
+  b.style.display = 'inline-block';
+  clearTimeout(b._t);
+  b._t = setTimeout(function() { b.style.display = 'none'; }, 1800);
+}
+
+function saveToFile() {
+  // Force Generate tab to be the visible/default one in the saved snapshot,
+  // regardless of which tab is currently open, so re-opening the file never
+  // lands on Outlet Setup.
+  var setupWasShown = document.getElementById('tabSetup').style.display !== 'none';
+  document.getElementById('tabGenerate').style.display = '';
+  document.getElementById('tabSetup').style.display = 'none';
+  document.getElementById('tabBtnGenerate').classList.add('active');
+  document.getElementById('tabBtnSetup').classList.remove('active');
+
+  var html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  var newScript = '<script>window.__OUTLETS__ = ' + JSON.stringify(savedOutlets)
+    + ';window.__SETUP_PIN__ = ' + JSON.stringify(setupPin || '') + ';<' + '/script>';
+  html = html.replace(/<script>window\.__OUTLETS__[\s\S]*?<\/script>/, newScript);
+
+  // Restore the tab the user was actually viewing, after the snapshot was taken
+  if (setupWasShown) {
+    document.getElementById('tabGenerate').style.display = 'none';
+    document.getElementById('tabSetup').style.display = '';
+    document.getElementById('tabBtnGenerate').classList.remove('active');
+    document.getElementById('tabBtnSetup').classList.add('active');
+  }
+  var blob = new Blob([html], { type: 'text/html' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'pv_generator.html';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+
+function loadOutlets() {
+  // Start from embedded seed, then override with localStorage if present
+  try {
+    var s = localStorage.getItem('pvgen_v3');
+    if (s) { savedOutlets = JSON.parse(s); }
+    var p = localStorage.getItem('pvgen_pin');
+    if (p !== null) { setupPin = p; }
+    // if localStorage is empty, savedOutlets/setupPin already have the embedded seed
+  } catch(e) {}
+}
+
+function addOutlet() {
+  var o = { id: genId(), outletName: '', keyword: '', pvCode: '',
+            addr1: '', addr2: '', manager: '', managerTitle: 'STORE MANAGER' };
+  savedOutlets.push(o);
+  saveOutlets();
+  renderOutletList();
+  setTimeout(function() { openCard(o.id, true); }, 60);
+}
+
+function removeOutlet(id) {
+  if (!confirm('Remove this outlet?')) return;
+  savedOutlets = savedOutlets.filter(function(o) { return o.id !== id; });
+  saveOutlets();
+  renderOutletList();
+}
+
+function setField(id, key, val) {
+  var o = savedOutlets.find(function(o) { return o.id === id; });
+  if (o) { o[key] = val; saveOutlets(); updateCardHeader(id); }
+}
+
+function updateCardHeader(id) {
+  var o = savedOutlets.find(function(o) { return o.id === id; });
+  if (!o) return;
+  var t = document.getElementById('oct-' + id);
+  var s = document.getElementById('ocs-' + id);
+  if (t) t.textContent = o.outletName || '(Unnamed)';
+  if (s) s.textContent = 'Keyword: ' + (o.keyword || 'not set') + '  |  PV Code: ' + (o.pvCode || 'not set');
+}
+
+function openCard(id, force) {
+  var body = document.getElementById('ocb-' + id);
+  if (!body) return;
+  var isOpen = body.classList.contains('open');
+  body.classList.toggle('open', force === true ? true : !isOpen);
+}
+
+function renderOutletList() {
+  var el = document.getElementById('outletList');
+  if (!el) return;
+  if (savedOutlets.length === 0) {
+    el.innerHTML = '<div style="text-align:center;padding:28px;color:#94a3b8;font-size:.84rem">No outlets yet. Click <strong>+ Add Outlet</strong> to begin.</div>';
+    return;
+  }
+  var html = '';
+  savedOutlets.forEach(function(o) {
+    html += '<div class="outlet-card">';
+    html += '<div class="outlet-card-hdr" onclick="openCard(\'' + o.id + '\')">';
+    html += '<div><div class="outlet-card-title" id="oct-' + o.id + '">' + (o.outletName || '(Unnamed)') + '</div>';
+    html += '<div class="outlet-card-sub" id="ocs-' + o.id + '">Keyword: ' + (o.keyword || 'not set') + '  |  PV Code: ' + (o.pvCode || 'not set') + '</div></div>';
+    html += '<button class="btn-del" onclick="event.stopPropagation();removeOutlet(\'' + o.id + '\')">&#128465; Remove</button>';
+    html += '</div>';
+    html += '<div class="outlet-card-body" id="ocb-' + o.id + '">';
+    html += '<div class="field"><label>Outlet Name</label><input type="text" autocomplete="off" value="' + esc(o.outletName) + '" placeholder="e.g. Flavour Corner" oninput="setField(\'' + o.id + '\',\'outletName\',this.value)"></div>';
+    html += '<div class="field"><label>PV Code</label><input type="text" autocomplete="off" value="' + esc(o.pvCode) + '" placeholder="e.g. FLAP" oninput="setField(\'' + o.id + '\',\'pvCode\',this.value)"></div>';
+    html += '<div class="field full"><label>Filename Keyword <span class="hint">(auto-matches uploaded files)</span></label><input type="text" autocomplete="off" value="' + esc(o.keyword) + '" placeholder="e.g. Neb, SW" oninput="setField(\'' + o.id + '\',\'keyword\',this.value);renderMatchWarnings()"></div>';
+    html += '<div class="field full"><label>Address Line 1</label><input type="text" autocomplete="off" value="' + esc(o.addr1) + '" placeholder="Unit, Building, Street" oninput="setField(\'' + o.id + '\',\'addr1\',this.value)"></div>';
+    html += '<div class="field full"><label>Address Line 2</label><input type="text" autocomplete="off" value="' + esc(o.addr2) + '" placeholder="City, Postcode, State" oninput="setField(\'' + o.id + '\',\'addr2\',this.value)"></div>';
+    html += '<div class="field"><label>Manager Name</label><input type="text" autocomplete="off" value="' + esc(o.manager) + '" placeholder="e.g. WONG SAW HONG" oninput="setField(\'' + o.id + '\',\'manager\',this.value)"></div>';
+    html += '<div class="field"><label>Manager Title</label><input type="text" autocomplete="off" value="' + esc(o.managerTitle || 'STORE MANAGER') + '" placeholder="STORE MANAGER" oninput="setField(\'' + o.id + '\',\'managerTitle\',this.value)"></div>';
+    html += '</div></div>';
+  });
+  el.innerHTML = html;
+  renderMatchWarnings();
+}
+
+function esc(s) { return (s || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+function matchOutlet(filename) {
+  var fl = filename.toLowerCase();
+  return savedOutlets.find(function(o) { return o.keyword && fl.indexOf(o.keyword.toLowerCase()) !== -1; })
+      || savedOutlets.find(function(o) { return o.outletName && fl.indexOf(o.outletName.toLowerCase().replace(/\s+/g,'')) !== -1; });
+}
+
+function renderMatchWarnings() {
+  var el = document.getElementById('matchWarnings');
+  if (!el) return;
+  if (uploadedFiles.length === 0) { el.innerHTML = ''; return; }
+  var html = '';
+  uploadedFiles.forEach(function(u) {
+    var m = matchOutlet(u.name);
+    if (m) html += '<div class="match-ok">&#10004; <b>' + u.name + '</b> &rarr; ' + m.outletName + '</div>';
+    else   html += '<div class="match-warn">&#9888; <b>' + u.name + '</b>: no match &mdash; <a href="#" onclick="switchTab(\'setup\');return false">set keyword in Outlet Setup</a></div>';
+  });
+  el.innerHTML = html;
+}
+
+// ── File upload ──
+function initDropzone() {
+  var dz = document.getElementById('dropzone');
+  var fi = document.getElementById('fileInput');
+  dz.addEventListener('click', function() { fi.click(); });
+  dz.addEventListener('dragover', function(e) { e.preventDefault(); dz.classList.add('drag-over'); });
+  dz.addEventListener('dragleave', function() { dz.classList.remove('drag-over'); });
+  dz.addEventListener('drop', function(e) { e.preventDefault(); dz.classList.remove('drag-over'); handleFiles(Array.from(e.dataTransfer.files)); });
+  fi.addEventListener('change', function() { handleFiles(Array.from(fi.files)); fi.value = ''; });
+}
+
+function handleFiles(files) {
+  files.filter(function(f) { return /\.(xlsx|xls)$/i.test(f.name); }).forEach(function(file) {
+    if (uploadedFiles.find(function(u) { return u.name === file.name; })) return;
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var wb = XLSX.read(e.target.result, { type: 'array' });
+      var data = parseWorkbook(wb, file.name);
+      uploadedFiles.push({ name: file.name, data: data });
+      renderFileList();
+      document.getElementById('generateBtn').disabled = false;
+    };
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+function removeFile(name) {
+  uploadedFiles = uploadedFiles.filter(function(u) { return u.name !== name; });
+  renderFileList();
+  document.getElementById('generateBtn').disabled = uploadedFiles.length === 0;
+}
+
+function renderFileList() {
+  var html = '';
+  uploadedFiles.forEach(function(u) {
+    html += '<li class="file-item">';
+    html += '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+    html += '<span class="fn">' + u.name + '</span>';
+    html += '<span class="fc">' + u.data.length + ' staff</span>';
+    html += '<button onclick="removeFile(\'' + u.name.replace(/'/g, "\\'") + '\')">&#x2715;</button>';
+    html += '</li>';
+  });
+  document.getElementById('fileList').innerHTML = html;
+  renderMatchWarnings();
+}
+
+// ── Excel Parser ──
+function parseWorkbook(wb, filename) {
+  var ws = wb.Sheets[wb.SheetNames[0]];
+  var rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+
+  // Find header row (contains 'Employee Name')
+  var headerRowIdx = -1;
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i] && rows[i].some(function(c) { return c === 'Employee Name'; })) { headerRowIdx = i; break; }
+  }
+  if (headerRowIdx === -1) headerRowIdx = 2;
+
+  var headerRow = rows[headerRowIdx] || [];
+
+  // Detect name/id col positions dynamically by header label (robust to inserted columns
+  // like "Position" that shift everything after Employee Name)
+  var nameCol = 0, empIdCol = 1;
+  headerRow.forEach(function(val, idx) {
+    if (typeof val !== 'string') return;
+    var norm = val.trim().toLowerCase();
+    if (norm === 'employee name') nameCol = idx;
+    if (norm === 'employee id') empIdCol = idx;
+  });
+
+  // Map day columns from row above header (day numbers 1-31)
+  var dayRow = rows[headerRowIdx - 1] || [];
+  var dayColMap = {}; // day number -> salary col index
+  dayRow.forEach(function(val, idx) {
+    if (typeof val === 'number' && val >= 1 && val <= 31) dayColMap[val] = idx;
+  });
+  var maxDayCol = 0;
+  Object.keys(dayColMap).forEach(function(d) { if (dayColMap[d] > maxDayCol) maxDayCol = dayColMap[d]; });
+
+  // Build summary col index map by header name (handles any column order)
+  var SUMMARY_ALIASES = {
+    totalSalary:      ['salary sum', 'total salary', 'salary'],
+    totalMeal:        ['meal sum', 'total meal', 'meal'],
+    totalOT:          ['ot sum', 'ot'],
+    totalDeduction:   ['punish sum', 'punishment sum', 'deduction', 'deduction sum'],
+    totalBonus:       ['bonus', 'bonus sum'],
+    totalEPF:         ['epf', 'epf sum'],
+    totalSOCSO:       ['socso', 'socso sum'],
+    totalBorr:        ['borrowing', 'borrowings', 'borrowing sum'],
+    totalRetBorr:     ['return of borrowings', 'return borrowings', 'return to borrowing', 'return of borrowing sum', 'return of borrowing'],
+    grandTotal:       ['grand total', 'net pay', 'total']
+  };
+  // Only scan cols AFTER the last day col to avoid matching day-header 'Salary'/'Meal' labels
+  var summaryColMap = {};
+  headerRow.forEach(function(val, idx) {
+    if (idx <= maxDayCol + 1) return; // skip day area
+    if (!val || typeof val !== 'string') return;
+    var norm = val.trim().toLowerCase();
+    Object.keys(SUMMARY_ALIASES).forEach(function(key) {
+      if (!summaryColMap[key] && SUMMARY_ALIASES[key].indexOf(norm) !== -1) {
+        summaryColMap[key] = idx;
+      }
+    });
+  });
+
+  // Month/year from title rows
+  var month = '', year = '';
+  for (var ti = 0; ti < Math.min(3, rows.length); ti++) {
+    (rows[ti] || []).forEach(function(cell) {
+      if (!month && typeof cell === 'string') {
+        var m = cell.match(/([A-Za-z]+)\s*(\d{4})/);
+        if (m) { month = m[1]; year = m[2]; }
+      }
+    });
+    if (month) break;
+  }
+
+  var SKIP = /^(employee name|total|resigned|merchantrade|weekly|monthly|sd|ld|bar|ckt|counter|kitchen|in|last)$/i;
+  var employees = [];
+
+  for (var i = headerRowIdx + 1; i < rows.length; i++) {
+    var row = rows[i];
+    if (!row) continue;
+    var rawName = row[nameCol];
+    if (!rawName || typeof rawName !== 'string') continue;
+    var name = rawName.trim();
+    if (!name || SKIP.test(name)) continue;
+
+    var empId = row[empIdCol] != null ? String(row[empIdCol]).trim() : '';
+    if (empId.toLowerCase() === 'kosong') empId = '';
+
+    // ── Day-by-day: build rate groups and count days ──
+    var daysWorked = 0;
+    var rateGroups = {};
+    var mealRateGroups = {}; // meal rate -> { rate, days, total }
+    Object.keys(dayColMap).forEach(function(day) {
+      var sc   = dayColMap[day];
+      var sal  = parseFloat(row[sc])     || 0;
+      var meal = parseFloat(row[sc + 1]) || 0;
+      if (sal > 0) {
+        daysWorked++;
+        if (!rateGroups[sal]) rateGroups[sal] = { rate: sal, days: 0, total: 0 };
+        rateGroups[sal].days++;
+        rateGroups[sal].total = +(rateGroups[sal].total + sal).toFixed(2);
+      }
+      if (meal > 0) {
+        if (!mealRateGroups[meal]) mealRateGroups[meal] = { rate: meal, days: 0, total: 0 };
+        mealRateGroups[meal].days++;
+        mealRateGroups[meal].total = +(mealRateGroups[meal].total + meal).toFixed(2);
+      }
+    });
+
+    // ── Read summary cols by header name ──
+    function sumCol(key) {
+      var idx = summaryColMap[key];
+      return idx != null ? (parseFloat(row[idx]) || 0) : 0;
+    }
+
+    var totalSalary    = sumCol('totalSalary');
+    var totalMeal      = sumCol('totalMeal');
+    var totalOT        = sumCol('totalOT');
+    var totalDeduction = sumCol('totalDeduction');
+    var totalBonus     = sumCol('totalBonus');
+    var totalEPF       = sumCol('totalEPF');
+    var totalSOCSO     = sumCol('totalSOCSO');
+    var totalBorr      = sumCol('totalBorr');
+    var totalRetBorr   = sumCol('totalRetBorr');
+    // Fall back to day-by-day totals if summary cols not found
+    if (totalSalary === 0) {
+      Object.values(rateGroups).forEach(function(g) { totalSalary += g.total; });
+      Object.values(mealRateGroups).forEach(function(g) { totalMeal += g.total; });
+      totalSalary = +totalSalary.toFixed(2);
+      totalMeal   = +totalMeal.toFixed(2);
+    }
+
+    // Always recompute Grand Total using our formula to avoid trusting
+    // potentially incorrect Excel pre-computed values (e.g. EPF not subtracted).
+    // Formula: Salary + Meal + OT - Deduction + Bonus - EPF + Borrowings - ReturnOfBorrowings
+    var grandTotal = +(totalSalary + totalMeal + totalOT - totalDeduction + totalBonus - totalEPF - totalSOCSO + totalBorr - totalRetBorr).toFixed(2);
+
+    // Meal day rate for display (most common meal rate) — 0 if employee genuinely has no meal allowance
+    var mealRate = 0;
+    var mealDays = 0;
+    var mealEntries = Object.values(mealRateGroups);
+    mealEntries.forEach(function(g) { mealDays += g.days; });
+    if (mealEntries.length > 0) {
+      mealEntries.sort(function(a,b) { return b.days - a.days; });
+      mealRate = mealEntries[0].rate;
+    }
+
+    if (daysWorked > 0 || totalSalary > 0) {
+      employees.push({
+        name: name, empId: empId, daysWorked: daysWorked,
+        rateGroups: rateGroups, mealRate: mealRate, mealDays: mealDays,
+        totalSalary: +totalSalary.toFixed(2), totalMeal: +totalMeal.toFixed(2),
+        totalDeduction: +totalDeduction.toFixed(2), totalOT: +totalOT.toFixed(2),
+        totalBonus: +totalBonus.toFixed(2), totalEPF: +totalEPF.toFixed(2),
+        totalSOCSO: +totalSOCSO.toFixed(2), totalBorr: +totalBorr.toFixed(2), totalRetBorr: +totalRetBorr.toFixed(2),
+        grandTotal: +grandTotal.toFixed(2), month: month, year: year
+      });
+    }
+  }
+  return employees;
+}
+
+// ── Generate ──
+function generateAll() {
+  var payDate = document.getElementById('paymentDate').value;
+  var seqStart = parseInt(document.getElementById('pvSeqStart').value) || 1;
+  if (!payDate) { alert('Please set a payment date.'); return; }
+  var d = new Date(payDate);
+  var yy = String(d.getFullYear()).slice(2);
+  var mm = String(d.getMonth() + 1).padStart(2, '0');
+  generatedPVs = {};
+  uploadedFiles.forEach(function(u) {
+    var cfg = matchOutlet(u.name) || {};
+    var outletName = cfg.outletName || u.name;
+    var pvCode = cfg.pvCode || 'PV';
+    var seq = seqStart; // reset sequence fresh for each outlet
+    var pvs = u.data.map(function(emp) {
+      var pvNo = pvCode + 'PV' + yy + '-' + mm + '-' + String(seq).padStart(4,'0');
+      seq++;
+      return Object.assign({}, emp, {
+        pvNo: pvNo, payDate: payDate, outletName: outletName,
+        addr1: cfg.addr1 || '', addr2: cfg.addr2 || '',
+        manager: cfg.manager || '', managerTitle: cfg.managerTitle || 'STORE MANAGER'
+      });
+    });
+    generatedPVs[outletName] = pvs;
+  });
+  renderPreview();
+}
+
+// ── Preview ──
+function renderPreview() {
+  var outlets = Object.keys(generatedPVs);
+  if (!outlets.length) return;
+  if (!activeOutlet || !generatedPVs[activeOutlet]) activeOutlet = outlets[0];
+  document.getElementById('previewEmpty').style.display = 'none';
+  document.getElementById('previewContent').style.display = 'block';
+  document.getElementById('printAllBtn').style.display = 'block';
+  document.getElementById('clearBtn').style.display = 'block';
+  var tabs = outlets.map(function(o) {
+    return '<button class="outlet-tab' + (o === activeOutlet ? ' active' : '') + '" onclick="switchOutlet(\'' + o.replace(/'/g,"\\'") + '\')">' + o + ' (' + generatedPVs[o].length + ')</button>';
+  }).join('');
+  var pvs = generatedPVs[activeOutlet] || [];
+  var cards = pvs.map(function(pv, idx) {
+    return '<div class="pv-card" onclick="openModal(\'' + activeOutlet.replace(/'/g,"\\'") + '\',' + idx + ')">'
+      + '<div class="pv-card-name">' + pv.name + '</div>'
+      + '<div class="pv-card-id">' + (pv.empId || '—') + ' &middot; ' + pv.pvNo + '</div>'
+      + '<div class="pv-card-total">RM ' + fmt(pv.grandTotal) + '</div>'
+      + '<div class="pv-card-days">' + pv.daysWorked + ' days &middot; Deduction: RM ' + pv.totalDeduction.toFixed(2) + '</div>'
+      + '</div>';
+  }).join('');
+  document.getElementById('previewContent').innerHTML =
+    '<div class="outlet-tabs">' + tabs + '</div>'
+    + '<div class="pv-grid">' + cards + '</div>'
+    + '<div class="print-bar"><span>' + pvs.length + ' vouchers</span>'
+    + '<button class="modal-print" onclick="printOutlet(\'' + activeOutlet.replace(/'/g,"\\'") + '\')">&#128424; Print This Outlet</button></div>';
+}
+
+function switchOutlet(name) { activeOutlet = name; renderPreview(); }
+
+function clearAll() {
+  uploadedFiles = []; generatedPVs = {}; activeOutlet = null;
+  document.getElementById('fileList').innerHTML = '';
+  document.getElementById('matchWarnings').innerHTML = '';
+  document.getElementById('previewContent').style.display = 'none';
+  document.getElementById('previewEmpty').style.display = 'block';
+  document.getElementById('printAllBtn').style.display = 'none';
+  document.getElementById('clearBtn').style.display = 'none';
+  document.getElementById('generateBtn').disabled = true;
+}
+
+// ── Number formatter ──
+function fmt(n) {
+  if (!n && n !== 0) return '';
+  return Number(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// ── PV Builder ──
+function pvRow(label, amount, days, total, isDeduct, alwaysShow) {
+  if (amount > 0 || alwaysShow) {
+    var sign = isDeduct ? '-' : '';
+    var dCell = days != null ? days : (amount > 0 ? '-' : '');
+    var tVal  = total != null ? total : amount;
+    var tCell = amount > 0 ? sign + fmt(tVal) : '';
+    var aCell = amount > 0 ? fmt(amount) : '';
+    return '<tr><td class="item">' + label + '</td><td class="val">' + aCell + '</td><td class="val">' + dCell + '</td><td class="val">' + tCell + '</td></tr>';
+  }
+  return '<tr class="empty"><td class="item">' + label + '</td><td></td><td></td><td class="slash"></td></tr>';
+}
+
+function buildPV(pv) {
+  var d = new Date(pv.payDate);
+  var dateStr = String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear();
+
+  // Salary rows
+  var rateEntries = Object.values(pv.rateGroups || {}).sort(function(a,b) { return b.rate - a.rate; });
+  var salaryRows = '';
+  if (rateEntries.length > 1) {
+    rateEntries.forEach(function(g, idx) {
+      var labelCell = idx === 0 ? '<td class="item" rowspan="' + rateEntries.length + '">Salary</td>' : '';
+      salaryRows += '<tr>' + labelCell + '<td class="val">' + fmt(g.rate) + '</td><td class="val">' + g.days + '</td><td class="val">' + fmt(g.total) + '</td></tr>';
+    });
+  } else if (rateEntries.length === 1) {
+    var g = rateEntries[0];
+    salaryRows = '<tr><td class="item">Salary</td><td class="val">' + fmt(g.rate) + '</td><td class="val">' + g.days + '</td><td class="val">' + fmt(g.total) + '</td></tr>';
+  } else {
+    salaryRows = '<tr class="empty"><td class="item">Salary</td><td></td><td></td><td></td></tr>';
+  }
+
+  var addr = (pv.addr1 ? pv.addr1 + '<br>' : '') + (pv.addr2 || '');
+
+  return '<div class="pv-doc">'
+    + '<div class="pv-co-name">' + pv.outletName + '</div>'
+    + '<div class="pv-co-addr">' + addr + '</div>'
+    + '<div class="pv-title-row"><span class="pv-title-label">PAYMENT VOUCHER</span></div>'
+    + '<div class="pv-meta">'
+    +   '<div class="pv-meta-left"><div>Employee Name : <span>' + pv.name + '</span></div><div>Employee Passport /IC No : <span>' + (pv.empId || '') + '</span></div></div>'
+    +   '<div class="pv-meta-right"><div>PV No : <span>' + pv.pvNo + '</span></div><div>Date : <span>' + dateStr + '</span></div></div>'
+    + '</div>'
+    + '<table class="pv-table"><thead><tr><th style="width:30%">Item</th><th style="width:23%">Amount (RM)</th><th style="width:23%">No of Days</th><th style="width:24%">Total (RM)</th></tr></thead>'
+    + '<tbody>'
+    + salaryRows
+    + pvRow('Meal Allowance', pv.mealRate, pv.mealDays, pv.totalMeal, false, false)
+    + pvRow('OT', pv.totalOT, null, pv.totalOT, false, false)
+    + pvRow('Deduction', pv.totalDeduction, null, pv.totalDeduction, true, false)
+    + pvRow('Bonus', pv.totalBonus, null, pv.totalBonus, false, false)
+    + pvRow('EPF', pv.totalEPF, null, pv.totalEPF, true, false)
+    + pvRow('SOCSO', pv.totalSOCSO, null, pv.totalSOCSO, true, false)
+    + pvRow('Borrowings', pv.totalBorr, null, pv.totalBorr, false, false)
+    + pvRow('Return of Borrowings', pv.totalRetBorr, null, pv.totalRetBorr, false, false)
+    + '</tbody></table>'
+    + '<div class="pv-grand"><span class="lbl">GRAND TOTAL</span><span class="amt">RM ' + fmt(pv.grandTotal) + '</span></div>'
+    + '<div class="pv-sigs">'
+    +   '<div class="pv-sig"><div class="sig-label">Paid By</div><div style="height:36px"></div><div class="sig-line">' + (pv.manager || '') + '</div><div class="sig-role">' + (pv.managerTitle || '') + '</div></div>'
+    +   '<div class="pv-sig" style="text-align:right"><div class="sig-label">Received by</div><div style="height:36px"></div><div class="sig-line">' + pv.name + '</div></div>'
+    + '</div></div>';
+}
+
+// ── Modal ──
+function openModal(outletName, idx) {
+  var pvs = generatedPVs[outletName];
+  modalOutlet = outletName; modalIdx = idx; modalPV = pvs[idx];
+  document.getElementById('modalTitle').textContent = (idx+1) + ' / ' + pvs.length + '  \u2014  ' + modalPV.name;
+  document.getElementById('modalContent').innerHTML = buildPV(modalPV);
+  document.getElementById('modalPrev').disabled = idx === 0;
+  document.getElementById('modalNext').disabled = idx === pvs.length - 1;
+  document.getElementById('modalOverlay').style.display = 'flex';
+}
+
+function closeModal() { document.getElementById('modalOverlay').style.display = 'none'; }
+
+document.addEventListener('click', function(e) {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+});
+
+function modalNav(dir) {
+  var pvs = generatedPVs[modalOutlet];
+  var ni = modalIdx + dir;
+  if (ni >= 0 && ni < pvs.length) openModal(modalOutlet, ni);
+}
+
+function printSingle() { doPrint([modalPV]); }
+function printOutlet(name) { doPrint(generatedPVs[name] || []); }
+function printAll() {
+  var all = [];
+  Object.values(generatedPVs).forEach(function(pvs) { pvs.forEach(function(p) { all.push(p); }); });
+  doPrint(all);
+}
+
+function doPrint(pvs) {
+  var pa = document.getElementById('printArea');
+  pa.innerHTML = pvs.map(function(p) { return buildPV(p); }).join('');
+  pa.style.display = 'block';
+  window.print();
+  pa.style.display = 'none';
+  pa.innerHTML = '';
+}
+
+// ── Init ──
+document.getElementById('paymentDate').value = new Date().toISOString().split('T')[0];
+loadOutlets();
+renderOutletList();
+initDropzone();
+</script>
+
+
+</body></html>
